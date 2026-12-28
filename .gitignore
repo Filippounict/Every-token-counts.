@@ -1,8 +1,15 @@
-node_modules/
-build/
-dist/
-coverage/
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / Editor
 .DS_Store
-*.log
-.env*
-!.env.example
+Thumbs.db
+.vscode/
+
+# Temporary CodeCarbon lock files
+.codecarbon.lock
+*.tmp

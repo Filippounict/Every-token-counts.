@@ -1,0 +1,41 @@
+{
+  "project": "Every Token Counts: Energy and Accuracy of a Small Local LLM (SusCo26)",
+  "started_utc": "2026-12-28T01:05:25.117306+00:00",
+  "finished_utc": "2026-12-28T09:37:02.200621+00:00",
+  "mode": "full",
+  "rqs": [
+    "rq1",
+    "rq2a",
+    "rq2b",
+    "rq3"
+  ],
+  "model": "qwen3:1.7b",
+  "temperature": 0.0,
+  "seed": 42,
+  "country_iso": "DEU",
+  "items_per_task": 100,
+  "repeats": 1,
+  "rq1_repeats": 3,
+  "total_jobs_planned": 2627,
+  "idle_baseline": {
+    "duration_sec": 5.061,
+    "energy_mwh": 16.63,
+    "cpu_energy_mwh": 2.7444,
+    "ram_energy_mwh": 13.8855,
+    "avg_power_w": 11.83
+  },
+  "machine": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "python_version": "3.12.0",
+    "codecarbon_version": "3.3.2",
+    "tracking_mode": "machine",
+    "measure_power_secs": 1,
+    "measurement_note": "Without a hardware energy counter (e.g., RAPL on Windows), CodeCarbon models CPU power from load and fixes RAM power (~10 W). Runtime is reported alongside estimated mWh.",
+    "cpu_physical_cores": 8,
+    "cpu_logical_cores": 12,
+    "ram_total_gb": 15.7
+  },
+  "results_csv_sha256": "d960f39d70b16d8ee6e07eb0b0ca0f8717d99c98e6c74b8d83a73a81c163cbf0"
+}

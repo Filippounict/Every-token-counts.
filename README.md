@@ -1,116 +1,101 @@
-# Every Token Counts — Local LLM Energy, Quality & Model Study
+# Every Token Counts: Energy and Accuracy of a Small Local LLM
 
-A clean, simple scientific poster workspace and fast local Python experiment kit built around **Ollama** and **CodeCarbon**, adapted directly from the course tutorial scripts (`idle_test.py`, `llm_test.py`, `llm_test_comparison.py`, `cpu_test_regions.py`).
+SusCo26 - Sustainable Computing, ENHANCE Edition Winter 2026/27  
+Authors: Mateusz Fydrych, Filippo Bascetta, Hazem Salama  
+Universities: TU Berlin, Politecnico di Milano, Universitat Politecnica de Valencia, Gdansk University of Technology
 
-No black-box algorithms or complicated statistics — every metric is easy to verify and explain in plain English.
+## Overview
 
----
+This repository contains the code, datasets, raw measurements, and analysis scripts for our SusCo26 project evaluating energy consumption, runtime, and accuracy trade-offs of a small local LLM (`qwen3:1.7b` in Ollama) on a consumer laptop CPU (Lenovo, Intel Core i5-13420H, 16 GB RAM).
+
+Energy is estimated with CodeCarbon 3.3.2 (`tracking_mode="machine"`, 1 s sampling, `country_iso_code="DEU"`) after a 5 s idle baseline and a warm-up call. Because Windows does not expose a hardware CPU energy counter (RAPL), CodeCarbon models CPU power from load and uses a fixed RAM estimate (~10 W); runtime and the CPU/RAM split are logged alongside estimated mWh.
 
 ## Research Questions
 
-- **Main Question:** How do input length, output length, and model choice affect the energy and answer quality of small local LLMs — and where do extra tokens stop helping?
-- **RQ1 (Energy — Input vs. Output):** Does energy grow faster with longer inputs or longer outputs, and which costs more per token?
-- **RQ2a (Quality — Output Caps & Sweet Spot):** How do output limits (`num_predict` caps and `"Answer in N words"`) affect accuracy, and what is the smallest cap that reaches top accuracy before extra tokens only waste energy?
-- **RQ2b (Quality — Longer Inputs):** When we put the **exact same question** inside longer background notes (Short → Medium → Long), does accuracy drop while energy rises?
-- **RQ3 (Model Choice):** Does switching between two small local models (e.g., `qwen2.5:0.5b` vs. `qwen2.5:3b`) change energy, answer length, and accuracy?
+All runs use `qwen3:1.7b` in Ollama (`temperature=0`, `seed=42`, randomized execution order).
 
----
+| RQ | Question | Conditions |
+| :--- | :--- | :--- |
+| RQ1 | Does an answer token cost more energy than a prompt token? | Prompt ~64, ~256, ~1024 x Answer 32, 128, 256 tokens (thinking off) |
+| RQ2a | How do token caps and word limits change accuracy and energy? | Hard caps 32, 64, 128, 256 tokens; prompt limits "answer in 15 / 60 words" (cap 256) |
+| RQ2b | Does unrelated text around the same question change accuracy and energy? | 0, ~260, or ~920 tokens of unrelated notes around the question (cap 256) |
+| RQ3 | How much energy does thinking mode add, and how much accuracy does it buy? | Thinking off vs. on; budget 256 vs. 2048 tokens |
 
-## Grounded in Six Verified Studies
-
-1. **UNESCO & UCL (2025)** — *Smarter, Smaller, Stronger*: Cutting input length in half saves 5% energy; cutting output length in half saves 54%.
-2. **Fernandez et al. (ACL 2025)** — *Energy Considerations of LLM Inference*: Reading input runs in parallel (cheaper per token); writing output runs one token at a time (dominates energy).
-3. **Levy, Jacoby, & Goldberg (ACL 2024, Outstanding Paper)** — *Same Task, More Tokens*: Adding extra text to the exact same reasoning task steadily reduces accuracy long before the max context window.
-4. **Liu et al. (TACL 2024)** — *Lost in the Middle*: Facts buried in the middle of long inputs are often missed, and accuracy declines as prompts grow longer.
-5. **Samsi et al. (IEEE HPEC 2023)** — *From Words to Watts*: Larger models consume more energy per token; task type changes output length.
-6. **Zadenoori et al. (arXiv 2025)** — *Does Model Size Matter?*: Small local models stay within ~2% of huge cloud models on focused tasks while running privately and reproducibly.
-
-Detailed working notes, exact SOTA baselines, and the 5 planned extensions are in [`docs/SOTA_NOTES.md`](docs/SOTA_NOTES.md).
-
----
-
-## Fast Preliminary Run (~3–5 Minutes on Your Laptop)
-
-### Step 1 — Check Python 3.10+, Install Packages & Pull Two Small Models
-
-```bash
-python3 --version
-# On Apple Silicon Macs (M1/M2/M3+), confirm this prints arm64 (not x86_64 under Rosetta):
-python3 -c "import platform; print(platform.machine())"
-
-python3 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
-pip install --upgrade pip
-pip install -r public/kit/requirements.txt
-
-ollama pull qwen2.5:0.5b
-ollama pull qwen2.5:3b
-```
-
-### Step 2 — Run `codecarbon detect` First
-
-Check what CodeCarbon **measures** (hardware counters) vs. **estimates** (RAM is always a constant wattage estimate):
-
-```bash
-codecarbon detect
-# Linux: allow reading Intel/AMD RAPL energy counters:
-sudo chmod a+r /sys/class/powercap/*/energy_uj
-```
-
-### Step 3 — Run Fast Preliminary Results (~3–5 Minutes)
-
-Close browsers/video apps and plug into AC power (CodeCarbon runs in `tracking_mode="machine"` so it captures the separate `ollama serve` process).
-
-```bash
-# 0. Instant offline check without Ollama (<1 sec, fake numbers just to verify Python):
-python public/kit/run_experiment.py --preliminary --dry-run --out-dir dry_check
-
-# 1. REAL Fast Preliminary Run (~3-5 min total, 75 short calls -> poster-ready!):
-python public/kit/run_experiment.py --preliminary --country DEU --out-dir results_prelim
-
-# 2. Optional Larger Run (~15-25 min, 12 questions & 2 repeats in RQ1):
-python public/kit/run_experiment.py --full --country DEU --out-dir results_full
-```
-
-Want to compare a different model (e.g., `qwen3:1.7b` or `llama3.2:3b`)? Pass `--model` and `--compare-model`:
-
-```bash
-python public/kit/run_experiment.py --preliminary --model qwen3:1.7b --compare-model qwen2.5:0.5b --out-dir results_prelim
-```
-
-### Step 4 — Inspect Proof-of-Work & Generate 300-DPI Charts
-
-Every real run automatically creates a **Proof-of-Work bundle** inside `results_prelim/`:
-
-1. **`experiment_results.csv`** — 20-column table containing timestamps, model names, exact token counts, latency, CPU/GPU/RAM Wh, CO₂, expected answers, Pass/Fail (`1`/`0`), and the first 140 characters of every real model answer (`response_preview`).
-2. **`emissions_raw.csv`** — CodeCarbon's untouched raw hardware log.
-3. **`proof_of_work.json`** — Run receipt with UTC start/end timestamps, OS/CPU/architecture info, SHA-256 checksums of both CSVs, and verified sample Q&As.
-
-Run the analyzer to print the plain-English summary (including Sweden `SWE`, Germany `DEU`, and India `IND` carbon sensitivity) and save 4 poster figures:
-
-```bash
-python public/kit/analyze_results.py --csv results_prelim/experiment_results.csv --out-dir figures
-```
-
-### Step 5 — Load Into the Scientific Poster Web App
-
-1. Start the web app (`npm install && npm run dev`) and open `http://localhost:3000`.
-2. Click **Import Local CSV** and select `results_prelim/experiment_results.csv`.
-3. Optionally click **Attach Proof JSON** and select `results_prelim/proof_of_work.json` to show your machine metadata and SHA-256 checksum right on the poster and in **Literature & Proof**.
-4. Click **Edit Poster Info** to enter your names, then **Export Poster PDF** to print/save.
-
----
-
-## Project Layout
+## Repository Layout
 
 ```text
-├── public/kit/
-│   ├── run_experiment.py      # Fast Ollama + CodeCarbon runner with Proof-of-Work
-│   ├── analyze_results.py     # Plain-English summary, SWE/DEU/IND CO2 & 4 PNG charts
-│   ├── requirements.txt       # codecarbon, ollama, pandas, numpy, matplotlib
-│   └── sample_results.csv     # Valid 20-column sample CSV for testing import
-└── src/
-    ├── components/            # PosterView, MethodGuideView, LiteratureStatsView & SVG charts
-    ├── data/                  # 6 verified literature papers & example preview generator
-    ├── types/experiment.ts    # TypeScript interfaces for CSV & Proof-of-Work JSON
-    └── utils/statistics.ts    # Linear trend, plain-English sweet spot, CSV parser & tests
+.
+├── data/
+│   ├── distractor_notes.txt        # Unrelated neutral notes for RQ1 and RQ2b
+│   ├── gsm8k_100.jsonl             # 100 GSM8K test items
+│   └── triviaqa_100.jsonl          # 100 TriviaQA validation items with aliases
+├── src/
+│   ├── config.py                   # Experiment parameters and presets
+│   ├── ollama_client.py            # HTTP client for Ollama /api/chat
+│   ├── energy.py                   # CodeCarbon 3.3.2 wrapper and idle baseline
+│   ├── prompts.py                  # Prompt builders for RQ1-RQ3
+│   └── scoring.py                  # GSM8K final-number and TriviaQA alias scoring
+├── scripts/
+│   ├── prepare_datasets.py         # Downloads GSM8K and TriviaQA subsets
+│   ├── run_experiments.py          # Runs experiments with incremental CSV logging and --resume
+│   └── analyze_results.py          # Generates summary CSV/JSON tables and PNG figures
+├── tests/
+│   └── test_scoring_and_prompts.py # Unit tests
+├── results/
+│   └── final_run/                  # 2,627-query measurements, metadata, and summary tables
+├── figures/                        # Generated plots for RQ1-RQ3
+└── requirements.txt
 ```
+
+## Setup and Usage
+
+1. Install Ollama and pull the model:
+```bash
+ollama pull qwen3:1.7b
+ollama serve
+```
+
+2. Create a Python 3.10+ virtual environment and install dependencies:
+```bash
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+3. Run unit tests:
+```bash
+python -m unittest discover -s tests -v
+```
+
+4. Run experiments (plug into AC power and close background apps):
+```bash
+# Quick check (5 items/task, 1 repeat)
+python scripts/run_experiments.py --mode quick --out-dir results/quick_run
+
+# Full 100-item run (1 repeat on RQ2a/RQ2b/RQ3, 3 repeats on RQ1)
+python scripts/run_experiments.py --mode full --items 100 --repeats 1 --rq1-repeats 3 --out-dir results/final_run --resume
+```
+
+5. Generate summary tables and figures:
+```bash
+python scripts/analyze_results.py --csv results/final_run/experiment_results.csv --out-dir figures
+```
+
+## Main Results (`results/final_run`, 2,627 queries)
+
+Collected on Intel Core i5-13420H (16 GB RAM), `qwen3:1.7b`, CodeCarbon 3.3.2 (`DEU`), total runtime 8 h 31 m, total estimated energy 172.7 Wh (idle baseline 11.8 W; active mean 22.6 W; 57.8% CPU, 42.2% RAM).
+
+- **RQ1:** Prompt slope = 0.082 mWh/token, answer slope = 0.335 mWh/token (4.09x higher energy per generated token). Randomized ordering removes the KV-cache artifact seen in the pilot, giving a strictly monotonic 3x3 heatmap (24.2 to 188.2 mWh).
+- **RQ2a:** Prompt word limits outperform hard token caps. On GSM8K, `"Answer in 15 words"` reaches 51% accuracy at 34.1 mWh (66.9 mWh/correct), whereas `cap_64` uses 33.3 mWh for 4% accuracy (99% truncated). `"Answer in 60 words"` reaches 57% at 42.9 mWh (75.2 mWh/correct), compared to `cap_256` at 65% and 64.9 mWh (99.9 mWh/correct). On TriviaQA, `"Answer in 15 words"` matches cap accuracy (15% vs. 16%) while cutting mWh/correct by 24% (84.4 vs. 110.8).
+- **RQ2b:** Adding ~920 tokens of unrelated notes around the question leaves accuracy nearly unchanged (58% to 60% on GSM8K; 15% to 15% on TriviaQA) while increasing energy per correct answer by 78% on GSM8K (111.8 to 199.3 mWh) and 3.4x on TriviaQA (120.9 to 414.5 mWh).
+- **RQ3:** At a 256-token budget, enabling thinking drops GSM8K accuracy from 64% to 1% (100% hit the cap mid-reasoning) while increasing energy (66.1 to 97.1 mWh). At a 2048-token budget, thinking adds +6 pp on GSM8K (66% to 72%) at 6.5x energy per query (68.5 to 446.3 mWh; 619.9 mWh/correct; 69.1 s) and +4 pp on TriviaQA (16% to 20%) at 9.7x energy (17.9 to 174.0 mWh).
+
+## References
+
+1. UNESCO & UCL (2025). *Smarter, Smaller, Stronger.*
+2. Fernandez et al. (2025). *Energy Considerations of LLM Inference.* ACL.
+3. Levy et al. (2024). *Same Task, More Tokens.* ACL.
+4. Liu et al. (2024). *Lost in the Middle.* TACL 12.
+5. Samsi et al. (2023). *From Words to Watts.* HPEC.
+6. Cobbe et al. (2021). *Training Verifiers to Solve Math Word Problems (GSM8K).*
+7. Joshi et al. (2017). *TriviaQA.* ACL.

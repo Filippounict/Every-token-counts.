@@ -1,0 +1,9 @@
+task,condition,n_runs,n_correct,accuracy_pct,mean_prompt_tokens,mean_generated_tokens,mean_runtime_sec,mean_energy_mwh,std_energy_mwh,mwh_per_correct,hit_cap_pct,mean_thinking_chars
+gsm8k,think_off_256,100,64,64.0,91.9,162.8,9.5,66.14,21.12,103.34,14.0,0.0
+gsm8k,think_off_2048,100,66,66.0,91.9,170.1,9.93,68.45,28.05,103.72,0.0,0.0
+gsm8k,think_on_256,100,1,1.0,85.9,256.0,14.17,97.09,3.95,9709.34,100.0,871.8
+gsm8k,think_on_2048,100,72,72.0,85.9,1139.8,69.14,446.31,263.43,619.87,22.0,3332.7
+triviaqa,think_off_256,100,15,15.0,43.0,24.5,3.23,17.52,5.97,116.78,0.0,0.0
+triviaqa,think_off_2048,100,16,16.0,43.0,25.5,3.27,17.86,6.87,111.64,0.0,0.0
+triviaqa,think_on_256,100,14,14.0,37.0,236.5,12.62,88.1,11.97,629.3,64.0,915.5
+triviaqa,think_on_2048,100,20,20.0,37.0,475.6,26.42,173.98,140.48,869.9,1.0,1749.1
